@@ -12,22 +12,22 @@ module.exports = {
 			typography: theme => ({
 				DEFAULT: {
 					css: {
-						'--tw-prose-body': 'var(--void-fg-1)',
-						'--tw-prose-headings': 'var(--void-fg-1)',
-						'--tw-prose-lead': 'var(--void-fg-2)',
-						'--tw-prose-links': 'var(--void-link-color)',
-						'--tw-prose-bold': 'var(--void-fg-1)',
-						'--tw-prose-counters': 'var(--void-fg-3)',
-						'--tw-prose-bullets': 'var(--void-fg-3)',
-						'--tw-prose-hr': 'var(--void-border-4)',
-						'--tw-prose-quotes': 'var(--void-fg-1)',
-						'--tw-prose-quote-borders': 'var(--void-border-2)',
-						'--tw-prose-captions': 'var(--void-fg-3)',
-						'--tw-prose-code': 'var(--void-fg-0)',
-						'--tw-prose-pre-code': 'var(--void-fg-0)',
-						'--tw-prose-pre-bg': 'var(--void-bg-1)',
-						'--tw-prose-th-borders': 'var(--void-border-4)',
-						'--tw-prose-td-borders': 'var(--void-border-4)',
+						'--tw-prose-body': 'var(--flit-fg-1)',
+						'--tw-prose-headings': 'var(--flit-fg-1)',
+						'--tw-prose-lead': 'var(--flit-fg-2)',
+						'--tw-prose-links': 'var(--flit-link-color)',
+						'--tw-prose-bold': 'var(--flit-fg-1)',
+						'--tw-prose-counters': 'var(--flit-fg-3)',
+						'--tw-prose-bullets': 'var(--flit-fg-3)',
+						'--tw-prose-hr': 'var(--flit-border-4)',
+						'--tw-prose-quotes': 'var(--flit-fg-1)',
+						'--tw-prose-quote-borders': 'var(--flit-border-2)',
+						'--tw-prose-captions': 'var(--flit-fg-3)',
+						'--tw-prose-code': 'var(--flit-fg-0)',
+						'--tw-prose-pre-code': 'var(--flit-fg-0)',
+						'--tw-prose-pre-bg': 'var(--flit-bg-1)',
+						'--tw-prose-th-borders': 'var(--flit-border-4)',
+						'--tw-prose-td-borders': 'var(--flit-border-4)',
 					},
 				},
 			}),
@@ -49,30 +49,30 @@ module.exports = {
 			// common colors to use, ordered light to dark
 
 			colors: {
-				'void-bg-1': 'var(--void-bg-1)',
-				'void-bg-1-alt': 'var(--void-bg-1-alt)',
-				'void-bg-2': 'var(--void-bg-2)',
-				'void-bg-2-alt': 'var(--void-bg-2-alt)',
-				'void-bg-2-hover': 'var(--void-bg-2-hover)',
-				'void-bg-3': 'var(--void-bg-3)',
+				'flit-bg-1': 'var(--flit-bg-1)',
+				'flit-bg-1-alt': 'var(--flit-bg-1-alt)',
+				'flit-bg-2': 'var(--flit-bg-2)',
+				'flit-bg-2-alt': 'var(--flit-bg-2-alt)',
+				'flit-bg-2-hover': 'var(--flit-bg-2-hover)',
+				'flit-bg-3': 'var(--flit-bg-3)',
 
 
-				'void-fg-0': 'var(--void-fg-0)',
-				'void-fg-1': 'var(--void-fg-1)',
-				'void-fg-2': 'var(--void-fg-2)',
-				'void-fg-3': 'var(--void-fg-3)',
-				// 'void-fg-4': 'var(--vscode-tab-inactiveForeground)',
-				'void-fg-4': 'var(--void-fg-4)',
+				'flit-fg-0': 'var(--flit-fg-0)',
+				'flit-fg-1': 'var(--flit-fg-1)',
+				'flit-fg-2': 'var(--flit-fg-2)',
+				'flit-fg-3': 'var(--flit-fg-3)',
+				// 'flit-fg-4': 'var(--vscode-tab-inactiveForeground)',
+				'flit-fg-4': 'var(--flit-fg-4)',
 
-				'void-warning': 'var(--void-warning)',
+				'flit-warning': 'var(--flit-warning)',
 
-				'void-border-1': 'var(--void-border-1)',
-				'void-border-2': 'var(--void-border-2)',
-				'void-border-3': 'var(--void-border-3)',
-				'void-border-4': 'var(--void-border-4)',
+				'flit-border-1': 'var(--flit-border-1)',
+				'flit-border-2': 'var(--flit-border-2)',
+				'flit-border-3': 'var(--flit-border-3)',
+				'flit-border-4': 'var(--flit-border-4)',
 
-				'void-ring-color': 'var(--void-ring-color)',
-				'void-link-color': 'var(--void-link-color)',
+				'flit-ring-color': 'var(--flit-ring-color)',
+				'flit-link-color': 'var(--flit-link-color)',
 
 				vscode: {
 					// see: https://code.visualstudio.com/api/extension-guides/webview#theming-webview-content
@@ -194,6 +194,6 @@ module.exports = {
 	plugins: [
 		require('@tailwindcss/typography')
 	],
-	prefix: 'void-'
+	prefix: 'flit-'
 }
 

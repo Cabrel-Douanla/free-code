@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from 'react';
-import { useAccessor, useIsDark, useSettingsState } from '../util/services.js';
+import { useAccessor, useIsDark, useLocalLLMServiceState, useSettingsState } from '../util/services.js';
 import { Brain, Check, ChevronRight, DollarSign, ExternalLink, Lock, X } from 'lucide-react';
-import { displayInfoOfProviderName, ProviderName, providerNames, localProviderNames, featureNames, FeatureName, isFeatureNameDisabled } from '../../../../common/voidSettingsTypes.js';
+import { displayInfoOfProviderName, ProviderName, providerNames, localProviderNames, featureNames, FeatureName, isFeatureNameDisabled, LocalModelName } from '../../../../common/voidSettingsTypes.js';
 import { ChatMarkdownRender } from '../markdown/ChatMarkdownRender.js';
 import { OllamaSetupInstructions, OneClickSwitchButton, SettingsForProvider, ModelDump } from '../void-settings-tsx/Settings.js';
 import { ColorScheme } from '../../../../../../../platform/theme/common/theme.js';
@@ -15,53 +15,39 @@ import { isLinux } from '../../../../../../../base/common/platform.js';
 
 const OVERRIDE_VALUE = false
 
-export const VoidOnboarding = () => {
+export const FlitOnboarding = () => {
 
 	const voidSettingsState = useSettingsState()
 	const isOnboardingComplete = voidSettingsState.globalSettings.isOnboardingComplete || OVERRIDE_VALUE
 
 	const isDark = useIsDark()
 
+	console.log('[Onboarding] Visibility state:', { isOnboardingComplete, global: voidSettingsState.globalSettings.isOnboardingComplete });
+
 	return (
-		<div className={`@@void-scope ${isDark ? 'dark' : ''}`}>
+		<div className={`@@flit-scope ${isDark ? 'dark' : ''}`}>
 			<div
 				className={`
-					bg-void-bg-3 fixed top-0 right-0 bottom-0 left-0 width-full z-[99999]
+					bg-flit-bg-3 fixed top-0 right-0 bottom-0 left-0 width-full z-[99999]
 					transition-all duration-1000 ${isOnboardingComplete ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}
 				`}
 				style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
 			>
 				<ErrorBoundary>
-					<VoidOnboardingContent />
+					<FlitOnboardingContent />
 				</ErrorBoundary>
 			</div>
 		</div>
 	)
 }
 
-const VoidIcon = () => {
-	const accessor = useAccessor()
-	const themeService = accessor.get('IThemeService')
-
-	const divRef = useRef<HTMLDivElement | null>(null)
-
-	useEffect(() => {
-		// void icon style
-		const updateTheme = () => {
-			const theme = themeService.getColorTheme().type
-			const isDark = theme === ColorScheme.DARK || theme === ColorScheme.HIGH_CONTRAST_DARK
-			if (divRef.current) {
-				divRef.current.style.maxWidth = '220px'
-				divRef.current.style.opacity = '50%'
-				divRef.current.style.filter = isDark ? '' : 'invert(1)' //brightness(.5)
-			}
-		}
-		updateTheme()
-		const d = themeService.onDidColorThemeChange(updateTheme)
-		return () => d.dispose()
-	}, [])
-
-	return <div ref={divRef} className='@@void-void-icon' />
+const FlitIcon = () => {
+	return (
+		<div className="flex flex-col items-center gap-2">
+			<div className="text-8xl font-bold tracking-tighter text-flit-fg-1">Flit</div>
+			<div className="text-sm tracking-widest uppercase opacity-40">Agentic & Offline</div>
+		</div>
+	)
 }
 
 const FADE_DURATION_MS = 2000
@@ -126,150 +112,75 @@ const featureNameMap: { display: string, featureName: FeatureName }[] = [
 	{ display: 'Source Control', featureName: 'SCM' },
 ];
 
-const AddProvidersPage = ({ pageIndex, setPageIndex }: { pageIndex: number, setPageIndex: (index: number) => void }) => {
-	const [currentTab, setCurrentTab] = useState<TabName>('Free');
-	const settingsState = useSettingsState();
-	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+const LocalModelSetupPage = ({ pageIndex, setPageIndex, selectedModel, setSelectedModel }: { pageIndex: number, setPageIndex: (index: number) => void, selectedModel: LocalModelName, setSelectedModel: (m: LocalModelName) => void }) => {
+	const accessor = useAccessor();
+	const localLLMService = accessor.get('ILocalLLMService');
+	const localLLMState = useLocalLLMServiceState();
+	
+	const deviceMemory = (navigator as any).deviceMemory || 8;
+	const isLowRam = deviceMemory < 8;
+	const [isDownloading, setIsDownloading] = useState(false);
 
-	// Clear error message after 5 seconds
-	useEffect(() => {
-		let timeoutId: NodeJS.Timeout | null = null;
-
-		if (errorMessage) {
-			timeoutId = setTimeout(() => {
-				setErrorMessage(null);
-			}, 5000);
+	const onStartSetup = async () => {
+		setIsDownloading(true);
+		try {
+			await localLLMService.download(selectedModel);
+			await localLLMService.load(selectedModel);
+			setPageIndex(pageIndex + 1);
+		} catch (e: any) {
+			console.error('Setup failed', e);
 		}
+		setIsDownloading(false);
+	};
 
-		// Cleanup function to clear the timeout if component unmounts or error changes
-		return () => {
-			if (timeoutId) {
-				clearTimeout(timeoutId);
-			}
-		};
-	}, [errorMessage]);
+	return (
+		<div className="flex flex-col items-center justify-center w-full h-[80vh] max-w-[900px] mx-auto gap-8">
+			<div className="text-center">
+				<div className="text-5xl font-light mb-4 text-flit-fg-1">Local AI Setup</div>
+				<div className="text-flit-fg-3 opacity-80">Choose the model that fits your machine. All models run 100% offline.</div>
+			</div>
 
-	return (<div className="flex flex-col md:flex-row w-full h-[80vh] gap-6 max-w-[900px] mx-auto relative">
-		{/* Left Column */}
-		<div className="md:w-1/4 w-full flex flex-col gap-6 p-6 border-none border-void-border-2 h-full overflow-y-auto">
-			{/* Tab Selector */}
-			<div className="flex md:flex-col gap-2">
-				{[...tabNames, 'Cloud/Other'].map(tab => (
-					<button
-						key={tab}
-						className={`py-2 px-4 rounded-md text-left ${currentTab === tab
-							? 'bg-[#0e70c0]/80 text-white font-medium shadow-sm'
-							: 'bg-void-bg-2 hover:bg-void-bg-2/80 text-void-fg-1'
-							} transition-all duration-200`}
-						onClick={() => {
-							setCurrentTab(tab as TabName);
-							setErrorMessage(null); // Reset error message when changing tabs
-						}}
+			<div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+				{[
+					{ name: 'Qwen2.5-Coder-0.5B-Instruct-GGUF', title: 'Ultra Fast', desc: 'Minimal footprint', ram: '~400MB RAM' },
+					{ name: 'Qwen2.5-Coder-1.5B-Instruct-GGUF', title: 'Balanced', desc: 'Best for general tasks', ram: '~1GB RAM' },
+					{ name: 'Qwen2.5-Coder-7B-Instruct-GGUF', title: 'Maximum Power', desc: 'Best for agentic coding', ram: '~5GB RAM' }
+				].map((model) => (
+					<div 
+						key={model.name}
+						onClick={() => setSelectedModel(model.name as LocalModelName)}
+						className={`p-6 rounded-xl border-2 transition-all cursor-pointer flex flex-col gap-3 ${selectedModel === model.name ? 'border-[#0e70c0] bg-[#0e70c0]/10' : 'border-flit-border-2 bg-flit-bg-2 hover:bg-flit-bg-2/80'}`}
 					>
-						{tab}
-					</button>
+						<div className="text-lg font-bold">{model.title}</div>
+						<div className="text-xs opacity-60">{model.name.replace('-GGUF', '')}</div>
+						<div className="text-xs font-mono opacity-80">{model.ram}</div>
+						<div className="text-xs opacity-70">{model.desc}</div>
+					</div>
 				))}
 			</div>
 
-			{/* Feature Checklist */}
-			<div className="flex flex-col gap-1 mt-4 text-sm opacity-80">
-				{featureNameMap.map(({ display, featureName }) => {
-					const hasModel = settingsState.modelSelectionOfFeature[featureName] !== null;
-					return (
-						<div key={featureName} className="flex items-center gap-2">
-							{hasModel ? (
-								<Check className="w-4 h-4 text-emerald-500" />
-							) : (
-								<div className="w-3 h-3 rounded-full flex items-center justify-center">
-									<div className="w-1 h-1 rounded-full bg-white/70"></div>
-								</div>
-							)}
-							<span>{display}</span>
+			<div className="flex flex-col items-center gap-4 mt-4">
+				{isDownloading ? (
+					<div className="flex flex-col items-center gap-2">
+						<div className="text-flit-fg-1 animate-pulse">Downloading model...</div>
+						<div className="w-64 h-2 bg-flit-bg-2 rounded-full overflow-hidden">
+							<div 
+								className="h-full bg-[#0e70c0] transition-all duration-300" 
+								style={{ width: `${localLLMState?.downloadProgress ?? 0}%` }}
+							/>
 						</div>
-					);
-				})}
-			</div>
-		</div>
-
-		{/* Right Column */}
-		<div className="flex-1 flex flex-col items-center justify-start p-6 h-full overflow-y-auto">
-			<div className="text-5xl mb-2 text-center w-full">Add a Provider</div>
-
-			<div className="w-full max-w-xl mt-4 mb-10">
-				<div className="text-4xl font-light my-4 w-full">{currentTab}</div>
-				<div className="text-sm opacity-80 text-void-fg-3 my-4 w-full">{descriptionOfTab[currentTab]}</div>
-			</div>
-
-			{providerNamesOfTab[currentTab].map((providerName) => (
-				<div key={providerName} className="w-full max-w-xl mb-10">
-					<div className="text-xl mb-2">
-						Add {displayInfoOfProviderName(providerName).title}
-						{providerName === 'gemini' && (
-							<span
-								data-tooltip-id="void-tooltip-provider-info"
-								data-tooltip-content="Gemini 2.5 Pro offers 25 free messages a day, and Gemini 2.5 Flash offers 500. We recommend using models down the line as you run out of free credits."
-								data-tooltip-place="right"
-								className="ml-1 text-xs align-top text-blue-400"
-							>*</span>
-						)}
-						{providerName === 'openRouter' && (
-							<span
-								data-tooltip-id="void-tooltip-provider-info"
-								data-tooltip-content="OpenRouter offers 50 free messages a day, and 1000 if you deposit $10. Only applies to models labeled ':free'."
-								data-tooltip-place="right"
-								className="ml-1 text-xs align-top text-blue-400"
-							>*</span>
-						)}
 					</div>
-					<div>
-						<SettingsForProvider providerName={providerName} showProviderTitle={false} showProviderSuggestions={true} />
-
-					</div>
-					{providerName === 'ollama' && <OllamaSetupInstructions />}
-				</div>
-			))}
-
-			{(currentTab === 'Local' || currentTab === 'Cloud/Other') && (
-				<div className="w-full max-w-xl mt-8 bg-void-bg-2/50 rounded-lg p-6 border border-void-border-4">
-					<div className="flex items-center gap-2 mb-4">
-						<div className="text-xl font-medium">Models</div>
-					</div>
-
-					{currentTab === 'Local' && (
-						<div className="text-sm opacity-80 text-void-fg-3 my-4 w-full">Local models should be detected automatically. You can add custom models below.</div>
-					)}
-
-					{currentTab === 'Local' && <ModelDump filteredProviders={localProviderNames} />}
-					{currentTab === 'Cloud/Other' && <ModelDump filteredProviders={cloudProviders} />}
-				</div>
-			)}
-
-
-
-			{/* Navigation buttons in right column */}
-			<div className="flex flex-col items-end w-full mt-auto pt-8">
-				{errorMessage && (
-					<div className="text-amber-400 mb-2 text-sm opacity-80 transition-opacity duration-300">{errorMessage}</div>
+				) : (
+					<PrimaryActionButton 
+						ringSize="xl" 
+						onClick={onStartSetup}
+					>
+						Install & Start Coding
+					</PrimaryActionButton>
 				)}
-				<div className="flex items-center gap-2">
-					<PreviousButton onClick={() => setPageIndex(pageIndex - 1)} />
-					<NextButton
-						onClick={() => {
-							const isDisabled = isFeatureNameDisabled('Chat', settingsState)
-
-							if (!isDisabled) {
-								setPageIndex(pageIndex + 1);
-								setErrorMessage(null);
-							} else {
-								// Show error message
-								setErrorMessage("Please set up at least one Chat model before moving on.");
-							}
-						}}
-					/>
-				</div>
 			</div>
 		</div>
-	</div>);
+	);
 };
 // =============================================
 // 	OnboardingPage
@@ -343,7 +254,7 @@ const PreviousButton = ({ onClick, ...props }: { onClick: () => void } & React.B
 	return (
 		<button
 			onClick={onClick}
-			className="px-6 py-2 rounded text-void-fg-3 opacity-80 hover:brightness-115 duration-600 transition-all"
+			className="px-6 py-2 rounded text-flit-fg-3 opacity-80 hover:brightness-115 duration-600 transition-all"
 			{...props}
 		>
 			Back
@@ -375,7 +286,7 @@ const OllamaDownloadOrRemoveModelButton = ({ modelName, isModelInstalled, sizeGb
 		href={`https://ollama.com/library/${modelName}`}
 		target="_blank"
 		rel="noopener noreferrer"
-		className="flex items-center justify-center text-void-fg-2 hover:text-void-fg-1"
+		className="flex items-center justify-center text-flit-fg-2 hover:text-flit-fg-1"
 	>
 		<ExternalLink className="w-3.5 h-3.5" />
 	</a>
@@ -467,7 +378,7 @@ const PrimaryActionButton = ({ children, className, ringSize, ...props }: { chil
 
 type WantToUseOption = 'smart' | 'private' | 'cheap' | 'all'
 
-const VoidOnboardingContent = () => {
+const FlitOnboardingContent = () => {
 
 
 	const accessor = useAccessor()
@@ -478,6 +389,9 @@ const VoidOnboardingContent = () => {
 
 	const [pageIndex, setPageIndex] = useState(0)
 
+	const deviceMemory = (navigator as any).deviceMemory || 8;
+	const suggestedModel: LocalModelName = deviceMemory < 8 ? 'Qwen2.5-Coder-1.5B-Instruct-GGUF' : 'Qwen2.5-Coder-7B-Instruct-GGUF';
+	const [selectedModel, setSelectedModel] = useState<LocalModelName>('Qwen2.5-Coder-1.5B-Instruct-GGUF');
 
 	// page 1 state
 	const [wantToUseOption, setWantToUseOption] = useState<WantToUseOption>('smart')
@@ -539,15 +453,20 @@ const VoidOnboardingContent = () => {
 	const lastPagePrevAndNextButtons = <div className="max-w-[600px] w-full mx-auto flex flex-col items-end">
 		<div className="flex items-center gap-2">
 			<PreviousButton
-				onClick={() => { setPageIndex(pageIndex - 1) }}
+				onClick={() => { setPageIndex(0) }}
 			/>
 			<PrimaryActionButton
 				onClick={() => {
+					console.log('[Onboarding] Final button clicked. Configuring model:', selectedModel);
+					// Set local as default for all features
+					featureNames.forEach(featureName => {
+						voidSettingsService.setModelSelectionOfFeature(featureName, { providerName: 'local', modelName: selectedModel })
+					})
 					voidSettingsService.setGlobalSetting('isOnboardingComplete', true);
-					voidMetricsService.capture('Completed Onboarding', { selectedProviderName, wantToUseOption })
+					voidMetricsService.capture('Completed Onboarding', { selectedProviderName, wantToUseOption, selectedModel })
 				}}
 				ringSize={voidSettingsState.globalSettings.isOnboardingComplete ? 'screen' : undefined}
-			>Enter the Void</PrimaryActionButton>
+			>Start Using Flit</PrimaryActionButton>
 		</div>
 	</div>
 
@@ -596,21 +515,24 @@ const VoidOnboardingContent = () => {
 		0: <OnboardingPageShell
 			content={
 				<div className='flex flex-col items-center gap-8'>
-					<div className="text-5xl font-light text-center">Welcome to Void</div>
+					<div className="text-5xl font-light text-center">Welcome to Flit</div>
 
-					{/* Slice of Void image */}
 					<div className='max-w-md w-full h-[30vh] mx-auto flex items-center justify-center'>
-						{!isLinux && <VoidIcon />}
+						<FlitIcon />
 					</div>
-
 
 					<FadeIn
 						delayMs={1000}
+						className="flex flex-col items-center gap-4"
 					>
+						<div className="text-center text-flit-fg-3 max-w-sm">
+							Your code never leaves your machine. 
+							Experience the first truly private agentic IDE.
+						</div>
 						<PrimaryActionButton
 							onClick={() => { setPageIndex(1) }}
 						>
-							Get Started
+							Setup My Local AI
 						</PrimaryActionButton>
 					</FadeIn>
 
@@ -620,7 +542,7 @@ const VoidOnboardingContent = () => {
 
 		1: <OnboardingPageShell hasMaxWidth={false}
 			content={
-				<AddProvidersPage pageIndex={pageIndex} setPageIndex={setPageIndex} />
+				<LocalModelSetupPage pageIndex={pageIndex} setPageIndex={setPageIndex} selectedModel={selectedModel} setSelectedModel={setSelectedModel} />
 			}
 		/>,
 		2: <OnboardingPageShell
@@ -630,7 +552,7 @@ const VoidOnboardingContent = () => {
 					<div className="text-5xl font-light text-center">Settings and Themes</div>
 
 					<div className="mt-8 text-center flex flex-col items-center gap-4 w-full max-w-md mx-auto">
-						<h4 className="text-void-fg-3 mb-4">Transfer your settings from an existing editor?</h4>
+						<h4 className="text-flit-fg-3 mb-4">Transfer your settings from an existing editor?</h4>
 						<OneClickSwitchButton className='w-full px-4 py-2' fromEditor="VS Code" />
 						<OneClickSwitchButton className='w-full px-4 py-2' fromEditor="Cursor" />
 						<OneClickSwitchButton className='w-full px-4 py-2' fromEditor="Windsurf" />
@@ -642,10 +564,12 @@ const VoidOnboardingContent = () => {
 	}
 
 
-	return <div key={pageIndex} className="w-full h-[80vh] text-left mx-auto flex flex-col items-center justify-center">
-		<ErrorBoundary>
-			{contentOfIdx[pageIndex]}
-		</ErrorBoundary>
+	return <div className="@@flit-scope">
+		<div key={pageIndex} className="w-full h-[80vh] text-left mx-auto flex flex-col items-center justify-center">
+			<ErrorBoundary>
+				{contentOfIdx[pageIndex]}
+			</ErrorBoundary>
+		</div>
 	</div>
 
 }

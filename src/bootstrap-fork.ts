@@ -131,10 +131,11 @@ function pipeLoggingToParent(): void {
 					buf = buf.slice(eol + 1);
 				}
 
-				original.call(stream, chunk, encoding, callback);
+				original.call(stream, chunk, encoding, callback as any);
 			},
 		});
 	}
+	
 
 	// Pass console logging to the outside so that we have it in the main side if told so
 	if (process.env['VSCODE_VERBOSE_LOGGING'] === 'true') {

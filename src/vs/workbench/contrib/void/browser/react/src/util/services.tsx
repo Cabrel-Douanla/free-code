@@ -22,6 +22,7 @@ import { ILLMMessageService } from '../../../../common/sendLLMMessageService.js'
 import { IRefreshModelService } from '../../../../../../../workbench/contrib/void/common/refreshModelService.js';
 import { IVoidSettingsService } from '../../../../../../../workbench/contrib/void/common/voidSettingsService.js';
 import { IExtensionTransferService } from '../../../../../../../workbench/contrib/void/browser/extensionTransferService.js'
+import { ILocalLLMService } from '../../../../common/localLLMServiceBrowser.js'
 
 import { IInstantiationService } from '../../../../../../../platform/instantiation/common/instantiation.js'
 import { ICodeEditorService } from '../../../../../../../editor/browser/services/codeEditorService.js'
@@ -227,6 +228,7 @@ const getReactAccessor = (accessor: ServicesAccessor) => {
 		IExtensionManagementService: accessor.get(IExtensionManagementService),
 		IExtensionTransferService: accessor.get(IExtensionTransferService),
 		IMCPService: accessor.get(IMCPService),
+		ILocalLLMService: accessor.get(ILocalLLMService),
 
 		IStorageService: accessor.get(IStorageService),
 
@@ -426,3 +428,24 @@ export const useIsOptedOut = () => {
 
 	return s
 }
+
+export const useLocalLLMServiceState = () => {
+	const accessor = useAccessor()
+	const localLLMService = accessor.get('ILocalLLMService')
+	
+	const [info, setInfo] = useState(localLLMService.info)
+	
+	useEffect(() => {
+		const disposables = new DisposableStore()
+		setInfo(localLLMService.info)
+		
+		disposables.add(localLLMService.onDidChangeStatus((newInfo) => {
+			setInfo(newInfo)
+		}))
+		
+		return () => disposables.clear()
+	}, [localLLMService])
+	
+	return info
+}
+

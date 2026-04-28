@@ -20,6 +20,7 @@ import { getSendableReasoningInfo, getModelCapabilities, getProviderCapabilities
 import { extractReasoningWrapper, extractXMLToolsWrapper } from './extractGrammar.js';
 import { availableTools, InternalToolInfo } from '../../common/prompt/prompts.js';
 import { generateUuid } from '../../../../../base/common/uuid.js';
+import { sendLocalChatStream, sendLocalFIMStream, getLocalModelInfo } from '../localLLMService.js';
 
 const getGoogleApiKey = async () => {
 	// module‑level singleton
@@ -101,7 +102,7 @@ const newOpenAICompatibleSDK = async ({ settingsOfProvider, providerName, includ
 			apiKey: thisConfig.apiKey,
 			defaultHeaders: {
 				'HTTP-Referer': 'https://voideditor.com', // Optional, for including your app on openrouter.ai rankings.
-				'X-Title': 'Void', // Optional. Shows in rankings on openrouter.ai.
+				'X-Title': 'Flit', // Optional. Shows in rankings on openrouter.ai.
 			},
 			...commonPayloadOpts,
 		})
@@ -168,7 +169,7 @@ const newOpenAICompatibleSDK = async ({ settingsOfProvider, providerName, includ
 		return new OpenAI({ baseURL: 'https://api.mistral.ai/v1', apiKey: thisConfig.apiKey, ...commonPayloadOpts })
 	}
 
-	else throw new Error(`Void providerName was invalid: ${providerName}.`)
+	else throw new Error(`Flit providerName was invalid: ${providerName}.`)
 }
 
 
@@ -372,7 +373,7 @@ const _sendOpenAICompatibleChat = async ({ messages, onText, onFinalMessage, onE
 			}
 			// on final
 			if (!fullTextSoFar && !fullReasoningSoFar && !toolName) {
-				onError({ message: 'Void: Response from model was empty.', fullError: null })
+				onError({ message: 'Flit: Response from model was empty.', fullError: null })
 			}
 			else {
 				const toolCall = rawToolCallObjOfParamsStr(toolName, toolParamsStr, toolId)
@@ -620,7 +621,7 @@ const sendMistralFIM = ({ messages, onFinalMessage, onError, settingsOfProvider,
 // ------------ OLLAMA ------------
 const newOllamaSDK = ({ endpoint }: { endpoint: string }) => {
 	// if endpoint is empty, normally ollama will send to 11434, but we want it to fail - the user should type it in
-	if (!endpoint) throw new Error(`Ollama Endpoint was empty (please enter ${defaultProviderSettings.ollama.endpoint} in Void if you want the default url).`)
+	if (!endpoint) throw new Error(`Ollama Endpoint was empty (please enter ${defaultProviderSettings.ollama.endpoint} in Flit if you want the default url).`)
 	const ollama = new Ollama({ host: endpoint })
 	return ollama
 }
@@ -846,6 +847,85 @@ const sendGeminiChat = async ({
 
 
 
+
+// ------------ LOCAL (offline, node-llama-cpp) ------------
+
+/**
+ * Flatten the LLMChatMessage array into a single ChatML string for Qwen2.5-Instruct.
+ * We only handle role=system, role=user, role=assistant (tool calls are ignored for local).
+ */
+const flattenMessagesToPrompt = (messages: LLMChatMessage[], separateSystemMessage: string | undefined): string => {
+	let prompt = ''
+
+	// Prepend the separate system message if any
+	if (separateSystemMessage) {
+		prompt += `<|im_start|>system\n${separateSystemMessage}<|im_end|>\n`
+	}
+
+	for (const msg of messages) {
+		const role = (msg as any).role as string
+		if (role === 'system') {
+			const content = typeof (msg as any).content === 'string' ? (msg as any).content : ''
+			prompt += `<|im_start|>system\n${content}<|im_end|>\n`
+		} else if (role === 'user' || role === 'developer') {
+			const content = typeof (msg as any).content === 'string' ? (msg as any).content : ''
+			prompt += `<|im_start|>user\n${content}<|im_end|>\n`
+		} else if (role === 'assistant') {
+			const content = typeof (msg as any).content === 'string' ? (msg as any).content : ''
+			prompt += `<|im_start|>assistant\n${content}<|im_end|>\n`
+		}
+		// tool / tool_result roles are skipped for the local model
+	}
+
+	// Signal the model to start its response
+	prompt += '<|im_start|>assistant\n'
+	return prompt
+}
+
+const getFallbackCloudProvider = (settingsOfProvider: SettingsOfProvider): { providerName: ProviderName, modelName: string } | null => {
+	if (settingsOfProvider.anthropic?.apiKey) return { providerName: 'anthropic', modelName: 'claude-3-5-sonnet-20241022' }
+	if (settingsOfProvider.openAI?.apiKey) return { providerName: 'openAI', modelName: 'gpt-4o' }
+	if (settingsOfProvider.gemini?.apiKey) return { providerName: 'gemini', modelName: 'gemini-2.5-pro-exp-03-25' }
+	return null
+}
+
+const sendLocalChat = async (params: SendChatParams_Internal): Promise<void> => {
+	const localInfo = getLocalModelInfo()
+	if (localInfo.status !== 'loaded') {
+		const fallback = getFallbackCloudProvider(params.settingsOfProvider)
+		if (fallback) {
+			console.log(`[Void] Local model not loaded. Falling back to ${fallback.providerName} - ${fallback.modelName}`)
+			params.providerName = fallback.providerName
+			params.modelName = fallback.modelName
+			const impl = sendLLMMessageToProviderImplementation[fallback.providerName]
+			if (impl && impl.sendChat) {
+				return impl.sendChat(params)
+			}
+		}
+	}
+	const prompt = flattenMessagesToPrompt(params.messages, params.separateSystemMessage)
+	await sendLocalChatStream({ prompt, onText: params.onText, onFinalMessage: params.onFinalMessage, onError: params.onError, _setAborter: params._setAborter })
+}
+
+const sendLocalFIM = async (params: SendFIMParams_Internal): Promise<void> => {
+	const localInfo = getLocalModelInfo()
+	if (localInfo.status !== 'loaded') {
+		const fallback = getFallbackCloudProvider(params.settingsOfProvider)
+		if (fallback) {
+			console.log(`[Void] Local model not loaded. Falling back to ${fallback.providerName} - ${fallback.modelName}`)
+			params.providerName = fallback.providerName
+			params.modelName = fallback.modelName
+			const impl = sendLLMMessageToProviderImplementation[fallback.providerName]
+			if (impl && impl.sendFIM) {
+				return impl.sendFIM(params)
+			}
+		}
+	}
+	const { prefix, suffix, stopTokens } = params.messages
+	await sendLocalFIMStream({ prefix, suffix, stopTokens, onFinalMessage: params.onFinalMessage, onError: params.onError, _setAborter: params._setAborter })
+}
+
+
 type CallFnOfProvider = {
 	[providerName in ProviderName]: {
 		sendChat: (params: SendChatParams_Internal) => Promise<void>;
@@ -935,6 +1015,13 @@ export const sendLLMMessageToProviderImplementation = {
 	awsBedrock: {
 		sendChat: (params) => _sendOpenAICompatibleChat(params),
 		sendFIM: null,
+		list: null,
+	},
+
+	// embedded offline LLM — runs entirely in main process via node-llama-cpp
+	local: {
+		sendChat: (params) => sendLocalChat(params),
+		sendFIM: (params) => sendLocalFIM(params),
 		list: null,
 	},
 

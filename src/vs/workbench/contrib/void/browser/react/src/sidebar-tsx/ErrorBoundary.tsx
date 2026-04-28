@@ -4,64 +4,46 @@
  *--------------------------------------------------------------------------------------*/
 
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { WarningBox } from '../void-settings-tsx/WarningBox.js';
 
 interface Props {
 	children: ReactNode;
-	fallback?: ReactNode;
-	onDismiss?: () => void;
 }
 
 interface State {
 	hasError: boolean;
 	error: Error | null;
-	errorInfo: ErrorInfo | null;
 }
 
-class ErrorBoundary extends Component<Props, State> {
-	constructor(props: Props) {
-		super(props);
-		this.state = {
-			hasError: false,
-			error: null,
-			errorInfo: null
-		};
+export default class ErrorBoundary extends Component<Props, State> {
+	public state: State = {
+		hasError: false,
+		error: null
+	};
+
+	public static getDerivedStateFromError(error: Error): State {
+		return { hasError: true, error };
 	}
 
-	static getDerivedStateFromError(error: Error): Partial<State> {
-		return {
-			hasError: true,
-			error
-		};
+	public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+		console.error('Uncaught error:', error, errorInfo);
 	}
 
-	componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-		this.setState({
-			error,
-			errorInfo
-		});
-	}
-
-	render(): ReactNode {
-		if (this.state.hasError && this.state.error) {
-			// If a custom fallback is provided, use it
-			if (this.props.fallback) {
-				return this.props.fallback;
-			}
-
-			// Use ErrorDisplay component as the default error UI
+	public render() {
+		if (this.state.hasError) {
 			return (
-				<WarningBox text={this.state.error + ''} />
-				// <ErrorDisplay
-				// 	message={this.state.error + ''}
-				// 	fullError={this.state.error}
-				// 	onDismiss={this.props.onDismiss || null}
-				// />
+				<div className="p-4 text-flit-fg-1 bg-flit-bg-1 border border-flit-border-1 rounded">
+					<h2 className="text-lg font-bold mb-2">Something went wrong.</h2>
+					<p className="text-sm opacity-80">{this.state.error?.message}</p>
+					<button
+						className="mt-4 px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+						onClick={() => this.setState({ hasError: false, error: null })}
+					>
+						Try again
+					</button>
+				</div>
 			);
 		}
 
 		return this.props.children;
 	}
 }
-
-export default ErrorBoundary;

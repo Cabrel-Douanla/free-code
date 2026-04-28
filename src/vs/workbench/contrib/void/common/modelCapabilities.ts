@@ -65,6 +65,9 @@ export const defaultProviderSettings = {
 		region: 'us-east-1', // add region setting
 		endpoint: '', // optionally allow overriding default
 	},
+	local: { // embedded offline LLM via node-llama-cpp (no API key needed)
+		modelPath: '', // absolute path to the loaded .gguf file; empty = not yet downloaded/selected
+	},
 
 } as const
 
@@ -154,6 +157,11 @@ export const defaultModelsOfProvider = {
 	awsBedrock: [],
 	liteLLM: [],
 
+	local: [ // embedded offline LLM (GGUF via node-llama-cpp)
+		'Qwen2.5-Coder-0.5B-Instruct-GGUF',
+		'Qwen2.5-Coder-1.5B-Instruct-GGUF',
+		'Qwen2.5-Coder-7B-Instruct-GGUF',
+	],
 
 } as const satisfies Record<ProviderName, string[]>
 
@@ -1449,6 +1457,57 @@ const openRouterSettings: VoidStaticProviderInfo = {
 
 
 
+// ---------------- LOCAL (offline, node-llama-cpp) ----------------
+
+const localModelOptions = {
+	// Qwen2.5-Coder is specifically trained for code tasks and supports FIM.
+	// Specs: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF
+	'Qwen2.5-Coder-0.5B-Instruct-GGUF': {
+		contextWindow: 32_768,
+		reservedOutputTokenSpace: 4_096,
+		cost: { input: 0, output: 0 },
+		downloadable: { sizeGb: 0.4 },
+		supportsFIM: true,
+		specialToolFormat: undefined,
+		supportsSystemMessage: 'system-role' as const,
+		reasoningCapabilities: false as const,
+	},
+	// Specs: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF
+	'Qwen2.5-Coder-1.5B-Instruct-GGUF': {
+		contextWindow: 32_768,
+		reservedOutputTokenSpace: 4_096,
+		cost: { input: 0, output: 0 },
+		downloadable: { sizeGb: 1 },
+		supportsFIM: true, // Qwen2.5-Coder supports <|fim_prefix|>/<|fim_suffix|>/<|fim_middle|>
+		specialToolFormat: undefined, // no native tool calling; XML fallback
+		supportsSystemMessage: 'system-role' as const,
+		reasoningCapabilities: false as const,
+	},
+	// Specs: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
+	'Qwen2.5-Coder-7B-Instruct-GGUF': {
+		contextWindow: 32_768,
+		reservedOutputTokenSpace: 4_096,
+		cost: { input: 0, output: 0 },
+		downloadable: { sizeGb: 4.4 },
+		supportsFIM: true,
+		specialToolFormat: undefined,
+		supportsSystemMessage: 'system-role' as const,
+		reasoningCapabilities: false as const,
+	},
+} as const satisfies { [s: string]: VoidStaticModelInfo }
+
+const localSettings: VoidStaticProviderInfo = {
+	modelOptions: localModelOptions,
+	modelOptionsFallback: (modelName) => {
+		const lower = modelName.toLowerCase()
+		if (lower.includes('0.5b')) return { modelName: 'Qwen2.5-Coder-0.5B-Instruct-GGUF', recognizedModelName: 'Qwen2.5-Coder-0.5B-Instruct-GGUF', ...localModelOptions['Qwen2.5-Coder-0.5B-Instruct-GGUF'] }
+		if (lower.includes('1.5b')) return { modelName: 'Qwen2.5-Coder-1.5B-Instruct-GGUF', recognizedModelName: 'Qwen2.5-Coder-1.5B-Instruct-GGUF', ...localModelOptions['Qwen2.5-Coder-1.5B-Instruct-GGUF'] }
+		if (lower.includes('7b')) return { modelName: 'Qwen2.5-Coder-7B-Instruct-GGUF', recognizedModelName: 'Qwen2.5-Coder-7B-Instruct-GGUF', ...localModelOptions['Qwen2.5-Coder-7B-Instruct-GGUF'] }
+		return null
+	},
+}
+
+
 // ---------------- model settings of everything above ----------------
 
 const modelSettingsOfProvider: { [providerName in ProviderName]: VoidStaticProviderInfo } = {
@@ -1474,6 +1533,9 @@ const modelSettingsOfProvider: { [providerName in ProviderName]: VoidStaticProvi
 	googleVertex: googleVertexSettings,
 	microsoftAzure: microsoftAzureSettings,
 	awsBedrock: awsBedrockSettings,
+
+	// embedded offline LLM
+	local: localSettings,
 } as const
 
 

@@ -21,26 +21,26 @@ export const VoidTooltip = () => {
 
 	return (
 
-		// use native colors so we don't have to worry about @@void-scope styles
-		// --void-bg-1: var(--vscode-input-background);
-		// --void-bg-1-alt: var(--vscode-badge-background);
-		// --void-bg-2: var(--vscode-sideBar-background);
-		// --void-bg-2-alt: color-mix(in srgb, var(--vscode-sideBar-background) 30%, var(--vscode-editor-background) 70%);
-		// --void-bg-3: var(--vscode-editor-background);
+		// use native colors so we don't have to worry about @@flit-scope styles
+		// --flit-bg-1: var(--vscode-input-background);
+		// --flit-bg-1-alt: var(--vscode-badge-background);
+		// --flit-bg-2: var(--vscode-sideBar-background);
+		// --flit-bg-2-alt: color-mix(in srgb, var(--vscode-sideBar-background) 30%, var(--vscode-editor-background) 70%);
+		// --flit-bg-3: var(--vscode-editor-background);
 
-		// --void-fg-0: color-mix(in srgb, var(--vscode-tab-activeForeground) 90%, black 10%);
-		// --void-fg-1: var(--vscode-editor-foreground);
-		// --void-fg-2: var(--vscode-input-foreground);
-		// --void-fg-3: var(--vscode-input-placeholderForeground);
-		// /* --void-fg-4: var(--vscode-tab-inactiveForeground); */
-		// --void-fg-4: var(--vscode-list-deemphasizedForeground);
+		// --flit-fg-0: color-mix(in srgb, var(--vscode-tab-activeForeground) 90%, black 10%);
+		// --flit-fg-1: var(--vscode-editor-foreground);
+		// --flit-fg-2: var(--vscode-input-foreground);
+		// --flit-fg-3: var(--vscode-input-placeholderForeground);
+		// /* --flit-fg-4: var(--vscode-tab-inactiveForeground); */
+		// --flit-fg-4: var(--vscode-list-deemphasizedForeground);
 
 		// --void-warning: var(--vscode-charts-yellow);
 
-		// --void-border-1: var(--vscode-commandCenter-activeBorder);
-		// --void-border-2: var(--vscode-commandCenter-border);
-		// --void-border-3: var(--vscode-commandCenter-inactiveBorder);
-		// --void-border-4: var(--vscode-editorGroup-border);
+		// --flit-border-1: var(--vscode-commandCenter-activeBorder);
+		// --flit-border-2: var(--vscode-commandCenter-border);
+		// --flit-border-3: var(--vscode-commandCenter-inactiveBorder);
+		// --flit-border-4: var(--vscode-editorGroup-border);
 
 		<>
 			<style>

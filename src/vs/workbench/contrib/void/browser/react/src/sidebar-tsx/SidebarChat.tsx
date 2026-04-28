@@ -6,7 +6,7 @@
 import React, { ButtonHTMLAttributes, FormEvent, FormHTMLAttributes, Fragment, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 
-import { useAccessor, useChatThreadsState, useChatThreadsStreamState, useSettingsState, useActiveURI, useCommandBarState, useFullChatThreadsStreamState } from '../util/services.js';
+import { useAccessor, useChatThreadsState, useChatThreadsStreamState, useSettingsState, useActiveURI, useCommandBarState, useFullChatThreadsStreamState, useLocalLLMServiceState } from '../util/services.js';
 import { ScrollType } from '../../../../../../../editor/common/editorCommon.js';
 
 import { ChatMarkdownRender, ChatMessageLocation, getApplyBoxId } from '../markdown/ChatMarkdownRender.js';
@@ -170,7 +170,7 @@ const ReasoningOptionSlider = ({ featureName }: { featureName: FeatureName }) =>
 
 	if (canTurnOffReasoning && !reasoningBudgetSlider) { // if it's just a on/off toggle without a power slider
 		return <div className='flex items-center gap-x-2'>
-			<span className='text-void-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>Thinking</span>
+			<span className='text-flit-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>Thinking</span>
 			<VoidSwitch
 				size='xxs'
 				value={isReasoningEnabled}
@@ -194,7 +194,7 @@ const ReasoningOptionSlider = ({ featureName }: { featureName: FeatureName }) =>
 			: valueIfOff
 
 		return <div className='flex items-center gap-x-2'>
-			<span className='text-void-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>Thinking</span>
+			<span className='text-flit-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>Thinking</span>
 			<VoidSlider
 				width={50}
 				size='xs'
@@ -207,7 +207,7 @@ const ReasoningOptionSlider = ({ featureName }: { featureName: FeatureName }) =>
 					voidSettingsService.setOptionsOfModelSelection(featureName, modelSelection.providerName, modelSelection.modelName, { reasoningEnabled: !isOff, reasoningBudget: newVal })
 				}}
 			/>
-			<span className='text-void-fg-3 text-xs pointer-events-none'>{isReasoningEnabled ? `${value} tokens` : 'Thinking disabled'}</span>
+			<span className='text-flit-fg-3 text-xs pointer-events-none'>{isReasoningEnabled ? `${value} tokens` : 'Thinking disabled'}</span>
 		</div>
 	}
 
@@ -225,7 +225,7 @@ const ReasoningOptionSlider = ({ featureName }: { featureName: FeatureName }) =>
 		const currentEffortCapitalized = currentEffort.charAt(0).toUpperCase() + currentEffort.slice(1, Infinity)
 
 		return <div className='flex items-center gap-x-2'>
-			<span className='text-void-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>Thinking</span>
+			<span className='text-flit-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>Thinking</span>
 			<VoidSlider
 				width={30}
 				size='xs'
@@ -238,7 +238,7 @@ const ReasoningOptionSlider = ({ featureName }: { featureName: FeatureName }) =>
 					voidSettingsService.setOptionsOfModelSelection(featureName, modelSelection.providerName, modelSelection.modelName, { reasoningEnabled: !isOff, reasoningEffort: values[newVal] ?? undefined })
 				}}
 			/>
-			<span className='text-void-fg-3 text-xs pointer-events-none'>{isReasoningEnabled ? `${currentEffortCapitalized}` : 'Thinking disabled'}</span>
+			<span className='text-flit-fg-3 text-xs pointer-events-none'>{isReasoningEnabled ? `${currentEffortCapitalized}` : 'Thinking disabled'}</span>
 		</div>
 	}
 
@@ -319,6 +319,36 @@ interface VoidChatAreaProps {
 	featureName: FeatureName;
 }
 
+export const LocalLLMStatusIndicator = () => {
+	const statusInfo = useLocalLLMServiceState();
+
+	if (!statusInfo) return null;
+
+	let content = null;
+	switch (statusInfo.status) {
+		case 'loaded':
+			content = <span className="text-emerald-500">Local model ready</span>;
+			break;
+		case 'loading':
+			content = <span className="text-amber-500">Loading {statusInfo.downloadProgress !== undefined ? `(${statusInfo.downloadProgress}%)` : ''}...</span>;
+			break;
+		case 'error':
+			content = <span className="text-red-500" title={statusInfo.errorMessage}>Local model error</span>;
+			break;
+		case 'unloaded':
+		default:
+			content = <span className="text-flit-fg-3">Local model offline</span>;
+			break;
+	}
+
+	return (
+		<div className="flex items-center gap-x-1.5 text-xs px-1.5 py-0.5 rounded bg-flit-bg-1 border border-flit-border-2" title={statusInfo.errorMessage || "Offline LLM Engine Status"}>
+			<span className={`w-2 h-2 rounded-full ${statusInfo.status === 'loaded' ? 'bg-emerald-500' : statusInfo.status === 'error' ? 'bg-red-500' : statusInfo.status === 'loading' ? 'bg-amber-500' : 'bg-flit-fg-4'}`}></span>
+			{content}
+		</div>
+	);
+}
+
 export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 	children,
 	onSubmit,
@@ -337,6 +367,9 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 	featureName,
 	loadingIcon,
 }) => {
+	const settingsState = useSettingsState();
+	const isLocalProvider = settingsState.modelSelectionOfFeature[featureName]?.providerName === 'local';
+
 	return (
 		<div
 			ref={divRef}
@@ -344,9 +377,9 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 				gap-x-1
                 flex flex-col p-2 relative input text-left shrink-0
                 rounded-md
-                bg-void-bg-1
+                bg-flit-bg-1
 				transition-all duration-200
-				border border-void-border-3 focus-within:border-void-border-1 hover:border-void-border-1
+				border border-flit-border-3 focus-within:border-flit-border-1 hover:border-flit-border-1
 				max-h-[80vh] overflow-y-auto
                 ${className}
             `}
@@ -373,7 +406,7 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 					<div className='absolute -top-1 -right-1 cursor-pointer z-1'>
 						<IconX
 							size={12}
-							className="stroke-[2] opacity-80 text-void-fg-3 hover:brightness-95"
+							className="stroke-[2] opacity-80 text-flit-fg-3 hover:brightness-95"
 							onClick={onClose}
 						/>
 					</div>
@@ -387,8 +420,9 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 						<ReasoningOptionSlider featureName={featureName} />
 
 						<div className='flex items-center flex-wrap gap-x-2 gap-y-1 text-nowrap '>
-							{featureName === 'Chat' && <ChatModeDropdown className='text-xs text-void-fg-3 bg-void-bg-1 border border-void-border-2 rounded py-0.5 px-1' />}
-							<ModelDropdown featureName={featureName} className='text-xs text-void-fg-3 bg-void-bg-1 rounded' />
+							{featureName === 'Chat' && <ChatModeDropdown className='text-xs text-flit-fg-3 bg-flit-bg-1 border border-flit-border-2 rounded py-0.5 px-1' />}
+							<ModelDropdown featureName={featureName} className='text-xs text-flit-fg-3 bg-flit-bg-1 rounded' />
+							{isLocalProvider && <LocalLLMStatusIndicator />}
 						</div>
 					</div>
 				)}
@@ -680,12 +714,12 @@ export const SelectedFiles = (
 								select-none
 								text-xs text-nowrap
 								border rounded-sm
-								${isThisSelectionProspective ? 'bg-void-bg-1 text-void-fg-3 opacity-80' : 'bg-void-bg-1 hover:brightness-95 text-void-fg-1'}
+								${isThisSelectionProspective ? 'bg-flit-bg-1 text-flit-fg-3 opacity-80' : 'bg-flit-bg-1 hover:brightness-95 text-flit-fg-1'}
 								${isThisSelectionProspective
-									? 'border-void-border-2'
-									: 'border-void-border-1'
+									? 'border-flit-border-2'
+									: 'border-flit-border-1'
 								}
-								hover:border-void-border-1
+								hover:border-flit-border-1
 								transition-all duration-150
 							`}
 							onClick={() => {
@@ -723,7 +757,7 @@ export const SelectedFiles = (
 							}
 
 							{selection.type === 'File' && selection.state.wasAddedAsCurrentFile && messageIdx === undefined && currentURI?.fsPath === selection.uri.fsPath ?
-								<span className={`text-[8px] 'void-opacity-60 text-void-fg-4`}>
+								<span className={`text-[8px] 'flit-opacity-60 text-flit-fg-4`}>
 									{`(Current File)`}
 								</span>
 								: null
@@ -807,7 +841,7 @@ const ToolHeaderWrapper = ({
 	const isDesc1Clickable = !!desc1OnClick
 
 	const desc1HTML = <span
-		className={`text-void-fg-4 text-xs italic truncate ml-2
+		className={`text-flit-fg-4 text-xs italic truncate ml-2
 			${isDesc1Clickable ? 'cursor-pointer hover:brightness-125 transition-all duration-150' : ''}
 		`}
 		onClick={desc1OnClick}
@@ -820,7 +854,7 @@ const ToolHeaderWrapper = ({
 	>{desc1}</span>
 
 	return (<div className=''>
-		<div className={`w-full border border-void-border-3 rounded px-2 py-1 bg-void-bg-3 overflow-hidden ${className}`}>
+		<div className={`w-full border border-flit-border-3 rounded px-2 py-1 bg-flit-bg-3 overflow-hidden ${className}`}>
 			{/* header */}
 			<div className={`select-none flex items-center min-h-[24px]`}>
 				<div className={`flex items-center w-full gap-x-2 overflow-hidden justify-between ${isRejected ? 'line-through' : ''}`}>
@@ -840,11 +874,11 @@ const ToolHeaderWrapper = ({
 						>
 							{isDropdown && (<ChevronRight
 								className={`
-								text-void-fg-3 mr-0.5 h-4 w-4 flex-shrink-0 transition-transform duration-100 ease-[cubic-bezier(0.4,0,0.2,1)]
+								text-flit-fg-3 mr-0.5 h-4 w-4 flex-shrink-0 transition-transform duration-100 ease-[cubic-bezier(0.4,0,0.2,1)]
 								${isExpanded ? 'rotate-90' : ''}
 							`}
 							/>)}
-							<span className="text-void-fg-3 flex-shrink-0">{title}</span>
+							<span className="text-flit-fg-3 flex-shrink-0">{title}</span>
 
 							{!isDesc1Clickable && desc1HTML}
 						</div>
@@ -855,7 +889,7 @@ const ToolHeaderWrapper = ({
 					<div className="flex items-center gap-x-2 flex-shrink-0">
 
 						{info && <CircleEllipsis
-							className='ml-2 text-void-fg-4 opacity-60 flex-shrink-0'
+							className='ml-2 text-flit-fg-4 opacity-60 flex-shrink-0'
 							size={14}
 							data-tooltip-id='void-tooltip'
 							data-tooltip-content={info}
@@ -870,17 +904,17 @@ const ToolHeaderWrapper = ({
 							data-tooltip-place='top'
 						/>}
 						{isRejected && <Ban
-							className='text-void-fg-4 opacity-90 flex-shrink-0'
+							className='text-flit-fg-4 opacity-90 flex-shrink-0'
 							size={14}
 							data-tooltip-id='void-tooltip'
 							data-tooltip-content={'Canceled'}
 							data-tooltip-place='top'
 						/>}
-						{desc2 && <span className="text-void-fg-4 text-xs" onClick={desc2OnClick}>
+						{desc2 && <span className="text-flit-fg-4 text-xs" onClick={desc2OnClick}>
 							{desc2}
 						</span>}
 						{numResults !== undefined && (
-							<span className="text-void-fg-4 text-xs ml-auto mr-1">
+							<span className="text-flit-fg-4 text-xs ml-auto mr-1">
 								{`${numResults}${hasNextPage ? '+' : ''} result${numResults !== 1 ? 's' : ''}`}
 							</span>
 						)}
@@ -890,9 +924,9 @@ const ToolHeaderWrapper = ({
 			{/* children */}
 			{<div
 				className={`overflow-hidden transition-all duration-200 ease-in-out ${isExpanded ? 'opacity-100 py-1' : 'max-h-0 opacity-0'}
-					text-void-fg-4 rounded-sm overflow-x-auto
+					text-flit-fg-4 rounded-sm overflow-x-auto
 				  `}
-			//    bg-black bg-opacity-10 border border-void-border-4 border-opacity-50
+			//    bg-black bg-opacity-10 border border-flit-border-4 border-opacity-50
 			>
 				{children}
 			</div>}
@@ -920,7 +954,7 @@ const EditTool = ({ toolMessage, threadId, messageIdx, content }: Parameters<Res
 
 	const editToolType = toolMessage.name === 'edit_file' ? 'diff' : 'rewrite'
 	if (toolMessage.type === 'running_now' || toolMessage.type === 'tool_request') {
-		componentParams.children = <ToolChildrenWrapper className='bg-void-bg-3'>
+		componentParams.children = <ToolChildrenWrapper className='bg-flit-bg-3'>
 			<EditToolChildren
 				uri={params.uri}
 				code={content}
@@ -945,7 +979,7 @@ const EditTool = ({ toolMessage, threadId, messageIdx, content }: Parameters<Res
 		/>
 
 		// add children
-		componentParams.children = <ToolChildrenWrapper className='bg-void-bg-3'>
+		componentParams.children = <ToolChildrenWrapper className='bg-flit-bg-3'>
 			<EditToolChildren
 				uri={params.uri}
 				code={content}
@@ -996,16 +1030,16 @@ const SimplifiedToolHeader = ({
 				>
 					{isDropdown && (
 						<ChevronRight
-							className={`text-void-fg-3 mr-0.5 h-4 w-4 flex-shrink-0 transition-transform duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] ${isOpen ? 'rotate-90' : ''}`}
+							className={`text-flit-fg-3 mr-0.5 h-4 w-4 flex-shrink-0 transition-transform duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] ${isOpen ? 'rotate-90' : ''}`}
 						/>
 					)}
 					<div className="flex items-center w-full overflow-hidden">
-						<span className="text-void-fg-3">{title}</span>
+						<span className="text-flit-fg-3">{title}</span>
 					</div>
 				</div>
 				{/* children */}
 				{<div
-					className={`overflow-hidden transition-all duration-200 ease-in-out ${isOpen ? 'opacity-100' : 'max-h-0 opacity-0'} text-void-fg-4`}
+					className={`overflow-hidden transition-all duration-200 ease-in-out ${isOpen ? 'opacity-100' : 'max-h-0 opacity-0'} text-flit-fg-4`}
 				>
 					{children}
 				</div>}
@@ -1189,7 +1223,7 @@ const UserMessageComponent = ({ chatMessage, messageIdx, isCheckpointGhost, curr
 			className={`
             text-left rounded-lg max-w-full
             ${mode === 'edit' ? ''
-					: mode === 'display' ? 'p-2 flex flex-col bg-void-bg-1 text-void-fg-1 overflow-x-auto cursor-pointer' : ''
+					: mode === 'display' ? 'p-2 flex flex-col bg-flit-bg-1 text-flit-fg-1 overflow-x-auto cursor-pointer' : ''
 				}
         `}
 			onClick={() => { if (mode === 'display') { onOpenEdit() } }}
@@ -1210,7 +1244,7 @@ const UserMessageComponent = ({ chatMessage, messageIdx, isCheckpointGhost, curr
 				className={`
                     cursor-pointer
                     p-[2px]
-                    bg-void-bg-1 border border-void-border-1 rounded-md
+                    bg-flit-bg-1 border border-flit-border-1 rounded-md
                     transition-opacity duration-200 ease-in-out
                     ${isHovered || (isFocused && mode === 'edit') ? 'opacity-100' : 'opacity-0'}
                 `}
@@ -1231,7 +1265,7 @@ const UserMessageComponent = ({ chatMessage, messageIdx, isCheckpointGhost, curr
 
 const SmallProseWrapper = ({ children }: { children: React.ReactNode }) => {
 	return <div className='
-text-void-fg-4
+text-flit-fg-4
 prose
 prose-sm
 break-words
@@ -1276,7 +1310,7 @@ marker:text-inherit
 prose-blockquote:pl-2
 prose-blockquote:my-2
 
-prose-code:text-void-fg-3
+prose-code:text-flit-fg-3
 prose-code:text-[12px]
 prose-code:before:content-none
 prose-code:after:content-none
@@ -1293,7 +1327,7 @@ prose-table:text-[13px]
 
 const ProseWrapper = ({ children }: { children: React.ReactNode }) => {
 	return <div className='
-text-void-fg-2
+text-flit-fg-2
 prose
 prose-sm
 break-words
@@ -1662,7 +1696,7 @@ export const ListableToolItem = ({ name, onClick, isSmall, className, showDot }:
 		onClick={onClick}
 	>
 		{showDot === false ? null : <div className="flex-shrink-0"><svg className="w-1 h-1 opacity-60 mr-1.5 fill-current" viewBox="0 0 100 40"><rect x="0" y="15" width="100" height="10" /></svg></div>}
-		<div className={`${isSmall ? 'italic text-void-fg-4 flex items-center' : ''}`}>{name}</div>
+		<div className={`${isSmall ? 'italic text-flit-fg-4 flex items-center' : ''}`}>{name}</div>
 	</div>
 }
 
@@ -1684,7 +1718,7 @@ const EditToolChildren = ({ uri, code, type }: { uri: URI | undefined, code: str
 
 
 const LintErrorChildren = ({ lintErrors }: { lintErrors: LintErrorItem[] }) => {
-	return <div className="text-xs text-void-fg-4 opacity-80 border-l-2 border-void-warning px-2 py-0.5 flex flex-col gap-0.5 overflow-x-auto whitespace-nowrap">
+	return <div className="text-xs text-flit-fg-4 opacity-80 border-l-2 border-void-warning px-2 py-0.5 flex flex-col gap-0.5 overflow-x-auto whitespace-nowrap">
 		{lintErrors.map((error, i) => (
 			<div key={i}>Lines {error.startLineNumber}-{error.endLineNumber}: {error.message}</div>
 		))}
@@ -1702,14 +1736,14 @@ const BottomChildren = ({ children, title }: { children: React.ReactNode, title:
 				style={{ background: 'none' }}
 			>
 				<ChevronRight
-					className={`mr-1 h-3 w-3 flex-shrink-0 transition-transform duration-100 text-void-fg-4 group-hover:text-void-fg-3 ${isOpen ? 'rotate-90' : ''}`}
+					className={`mr-1 h-3 w-3 flex-shrink-0 transition-transform duration-100 text-flit-fg-4 group-hover:text-flit-fg-3 ${isOpen ? 'rotate-90' : ''}`}
 				/>
-				<span className="font-medium text-void-fg-4 group-hover:text-void-fg-3 text-xs">{title}</span>
+				<span className="font-medium text-flit-fg-4 group-hover:text-flit-fg-3 text-xs">{title}</span>
 			</div>
 			<div
 				className={`overflow-hidden transition-all duration-200 ease-in-out ${isOpen ? 'opacity-100' : 'max-h-0 opacity-0'} text-xs pl-4`}
 			>
-				<div className="overflow-x-auto text-void-fg-4 opacity-90 border-l-2 border-void-warning px-2 py-0.5">
+				<div className="overflow-x-auto text-flit-fg-4 opacity-90 border-l-2 border-void-warning px-2 py-0.5">
 					{children}
 				</div>
 			</div>
@@ -1739,7 +1773,7 @@ const InvalidTool = ({ toolName, message, mcpServerName }: { toolName: ToolName,
 	const componentParams: ToolHeaderParams = { title, desc1, isError, icon }
 
 	componentParams.children = <ToolChildrenWrapper>
-		<CodeChildren className='bg-void-bg-3'>
+		<CodeChildren className='bg-flit-bg-3'>
 			{message}
 		</CodeChildren>
 	</ToolChildrenWrapper>
@@ -2196,7 +2230,7 @@ const builtinToolNameToComponent: { [T in BuiltinToolName]: { resultWrapper: Res
 				componentParams.numResults = result.lines.length;
 				componentParams.children = result.lines.length === 0 ? undefined :
 					<ToolChildrenWrapper>
-						<CodeChildren className='bg-void-bg-3'>
+						<CodeChildren className='bg-flit-bg-3'>
 							<pre className='font-mono whitespace-pre'>
 								{toolsService.stringOfResult['search_in_file'](params, result)}
 							</pre>
@@ -2465,7 +2499,7 @@ const Checkpoint = ({ message, threadId, messageIdx, isCheckpointGhost, threadIs
 		<div
 			className={`
                     text-xs
-                    text-void-fg-3
+                    text-flit-fg-3
                     select-none
                     ${isCheckpointGhost ? 'opacity-50' : 'opacity-100'}
 					${isDisabled ? 'cursor-default' : 'cursor-pointer'}
@@ -2717,18 +2751,18 @@ const CommandBarInChat = () => {
 			)
 
 			const fileNameHTML = <div
-				className="flex items-center gap-1.5 text-void-fg-3 hover:brightness-125 transition-all duration-200 cursor-pointer"
+				className="flex items-center gap-1.5 text-flit-fg-3 hover:brightness-125 transition-all duration-200 cursor-pointer"
 				onClick={() => voidOpenFileFn(uri, accessor)}
 			>
-				{/* <FileIcon size={14} className="text-void-fg-3" /> */}
-				<span className="text-void-fg-3">{basename}</span>
+				{/* <FileIcon size={14} className="text-flit-fg-3" /> */}
+				<span className="text-flit-fg-3">{basename}</span>
 			</div>
 
 
 
 
 			const detailsContent = <div className='flex px-4'>
-				<span className="text-void-fg-3 opacity-80">{numDiffs} diff{numDiffs !== 1 ? 's' : ''}</span>
+				<span className="text-flit-fg-3 opacity-80">{numDiffs} diff{numDiffs !== 1 ? 's' : ''}</span>
 			</div>
 
 			const acceptRejectButtons = <div
@@ -2805,8 +2839,8 @@ const CommandBarInChat = () => {
 				<div
 					className={`
 						select-none
-						flex w-full rounded-t-lg bg-void-bg-3
-						text-void-fg-3 text-xs text-nowrap
+						flex w-full rounded-t-lg bg-flit-bg-3
+						text-flit-fg-3 text-xs text-nowrap
 
 						overflow-hidden transition-all duration-200 ease-in-out
 						${isFileDetailsOpened ? 'max-h-24' : 'max-h-0'}
@@ -2819,8 +2853,8 @@ const CommandBarInChat = () => {
 			<div
 				className={`
 					select-none
-					flex w-full rounded-t-lg bg-void-bg-3
-					text-void-fg-3 text-xs text-nowrap
+					flex w-full rounded-t-lg bg-flit-bg-3
+					text-flit-fg-3 text-xs text-nowrap
 					border-t border-l border-r border-zinc-300/10
 
 					px-2 py-1
@@ -3093,7 +3127,7 @@ export const SidebarChat = () => {
 	const isLandingPage = previousMessages.length === 0
 
 
-	const initiallySuggestedPromptsHTML = <div className='flex flex-col gap-2 w-full text-nowrap text-void-fg-3 select-none'>
+	const initiallySuggestedPromptsHTML = <div className='flex flex-col gap-2 w-full text-nowrap text-flit-fg-3 select-none'>
 		{[
 			'Summarize my codebase',
 			'How do types work in Rust?',
@@ -3136,12 +3170,12 @@ export const SidebarChat = () => {
 
 		{Object.keys(chatThreadsState.allThreads).length > 1 ? // show if there are threads
 			<ErrorBoundary>
-				<div className='pt-8 mb-2 text-void-fg-3 text-root select-none pointer-events-none'>Previous Threads</div>
+				<div className='pt-8 mb-2 text-flit-fg-3 text-root select-none pointer-events-none'>Previous Threads</div>
 				<PastThreadsList />
 			</ErrorBoundary>
 			:
 			<ErrorBoundary>
-				<div className='pt-8 mb-2 text-void-fg-3 text-root select-none pointer-events-none'>Suggestions</div>
+				<div className='pt-8 mb-2 text-flit-fg-3 text-root select-none pointer-events-none'>Suggestions</div>
 				{initiallySuggestedPromptsHTML}
 			</ErrorBoundary>
 		}

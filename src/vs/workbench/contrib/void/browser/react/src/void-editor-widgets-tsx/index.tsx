@@ -4,10 +4,8 @@
  *--------------------------------------------------------------------------------------*/
 
 import { mountFnGenerator } from '../util/mountFnGenerator.js'
-import { VoidCommandBarMain } from './VoidCommandBar.js'
+import { VoidCommandBar } from './VoidCommandBar.js'
 import { VoidSelectionHelperMain } from './VoidSelectionHelper.js'
 
-export const mountVoidCommandBar = mountFnGenerator(VoidCommandBarMain)
-
+export const mountVoidCommandBar = mountFnGenerator(VoidCommandBar)
 export const mountVoidSelectionHelper = mountFnGenerator(VoidSelectionHelperMain)
-

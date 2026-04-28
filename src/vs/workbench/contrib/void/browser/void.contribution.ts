@@ -75,6 +75,9 @@ import '../common/voidSettingsService.js'
 // refreshModel
 import '../common/refreshModelService.js'
 
+// localLLM (offline)
+import '../common/localLLMServiceBrowser.js'
+
 // metrics
 import '../common/metricsService.js'
 
